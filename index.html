@@ -59,6 +59,16 @@ label output{font-weight:800;color:var(--green);margin-right:6px}
 .veil{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(2,132,42,.13);border:5px dashed var(--green);font-size:30px;font-weight:800;color:#02842A;pointer-events:none}
 .veil.on{display:flex}
 @media(max-width:780px){.two,.opt-grid{grid-template-columns:1fr}}
+.strip{display:flex;gap:12px;overflow-x:auto;padding:10px 4px 12px}
+.th{flex:0 0 170px;position:relative;border:2px solid #dfe3e7;border-radius:10px;background:#fff;cursor:pointer;padding:3px}
+.th.cur{border-color:var(--green);box-shadow:0 0 0 3px rgba(2,132,42,.15)}
+.th svg{display:block;width:100%;height:auto;pointer-events:none}
+.th i{position:absolute;top:-9px;right:-6px;background:#151719;color:#fff;font:700 12px/1 inherit;font-style:normal;border-radius:10px;padding:4px 8px}
+.th.cur i{background:var(--green)}
+#aiDrop.busy{opacity:.55;pointer-events:none}
+#aiDrop:focus{border-color:var(--green);background:#F0FBF4;box-shadow:0 0 0 3px rgba(2,132,42,.12)}
+#aiNotes{background:#FFFBEB;border:1px solid #FDE9A8;border-radius:10px;padding:8px 12px;color:#7a5b00}
+#aiNotes:empty{display:none}
 @media print{body{background:#fff}.shell{max-width:none;margin:0;padding:0}.bar,.panel,.warn,.status,.veil{display:none!important}.preview{border:0;border-radius:0;padding:0;box-shadow:none}#card .ovl{display:none!important}}
 </style>
 <style id="pageStyle"></style>
@@ -84,7 +94,7 @@ if (!window.MathJax || typeof window.MathJax.tex2svg !== 'function') {
 <main class="shell">
 
   <div class="bar">
-    <div class="brand">قالب <b>أستاذ أحمد فاروق</b> | اختيار من متعدد <span class="ver">v2.1</span></div>
+    <div class="brand">قالب <b>أستاذ أحمد فاروق</b> | اختيار من متعدد <span class="ver">v3.1</span></div>
     <button class="secondary" id="btnSvg">تحميل SVG</button>
     <button class="secondary" id="btnPng">PNG 1600×603</button>
     <button class="secondary" id="btnPng2">PNG @2x</button>
@@ -94,6 +104,72 @@ if (!window.MathJax || typeof window.MathJax.tex2svg !== 'function') {
   <div class="preview"><svg id="card" viewBox="0 0 1600 603" role="img" aria-label="معاينة بطاقة السؤال"></svg></div>
   <div class="warn" id="warn"></div>
   <div class="status" id="status"></div>
+
+  <section class="panel" id="deckPanel">
+    <h3>سلسلة الأسئلة <span class="tag" id="deckCount">1</span></h3>
+    <div class="strip" id="strip"></div>
+    <div class="tools">
+      <button id="dkNew">＋ سؤال جديد</button>
+      <button class="secondary" id="dkDup">تكرار</button>
+      <button class="secondary" id="dkUp">قدّم</button>
+      <button class="secondary" id="dkDn">أخّر</button>
+      <button class="secondary" id="dkDel">حذف السؤال</button>
+      <label class="chk"><input type="checkbox" id="autoNum" checked> رقّم الكروت تلقائيًا (لما يبقى فيه أكتر من سؤال)</label>
+    </div>
+    <div class="tools" style="margin-top:6px">
+      <select id="expScale" style="width:auto"><option value="1">جودة عادية 1×</option><option value="2">جودة عالية 2×</option></select>
+      <button id="dkZip">تحميل الكل ZIP (صور مرقّمة)</button>
+      <button id="dkPdf">تحميل الكل PDF</button>
+    </div>
+    <div class="tools" style="margin-top:6px">
+      <button id="dkSave" type="button">💾 نزّل الشغل كملف (الأفضل للواتس والتليجرام)</button>
+      <button class="secondary" id="dkCopy" type="button">📋 انسخ الكود كنص</button>
+      <label class="chk"><input type="checkbox" id="codeSrc"> ضمّن السكرين شوتات الأصلية (الكود بيبقى أكبر)</label>
+    </div>
+    <textarea id="dkCode" dir="ltr" rows="2" style="width:100%;margin-top:6px" placeholder="الصق هنا كود الشغل اللي جالك من الشخص اللي قبلك…"></textarea>
+    <div class="tools" style="margin-top:6px"><button class="secondary" id="dkLoad" type="button">⬇ حمّل الكود</button>
+      <button class="secondary" id="dkFile" type="button">📂 حمّل من ملف</button><input type="file" id="dkFileIn" accept=".txt,text/plain" hidden></div>
+    <div class="hint" id="dkInfo"></div>
+  </section>
+
+  <section class="panel" id="aiPanel">
+    <h3>الذكاء الاصطناعي (Gemini) <span class="tag">قراءة السكرين شوت</span></h3>
+    <div class="grid">
+      <div>
+        <label for="gKey">مفتاح Gemini API</label>
+        <input id="gKey" type="password" dir="ltr" autocomplete="off" placeholder="AIza...">
+        <div class="hint">بيتحفظ في متصفحك بس (مش جوه الملف). <button class="chip small" id="gForget" type="button">نسيان المفتاح</button></div>
+      </div>
+      <div>
+        <label for="gModel">الموديل</label>
+        <input id="gModel" dir="ltr" list="gModels" autocomplete="off">
+        <datalist id="gModels"><option value="gemini-3.7-flash"><option value="gemini-3.6-flash"><option value="gemini-2.5-flash"><option value="gemini-2.5-pro"></datalist>
+        <button class="chip small" id="gList" type="button" style="margin-top:6px">تحقق من المفتاح وحدّث الموديلات</button>
+      </div>
+      <div>
+        <label for="gCtx">المادة / تعليمات إضافية (اختياري)</label>
+        <input id="gCtx" placeholder="مثال: فيزياء ثانوية عامة — الرموز بالإنجليزي">
+      </div>
+      <div>
+        <label class="chk"><input type="checkbox" id="gFix" checked> صحّح الأخطاء الكتابية الواضحة</label>
+        <label class="chk" style="margin-top:9px"><input type="checkbox" id="gEnh" checked> حسّن جودة الصور (من غير تغيير محتواها)</label>
+      </div>
+    </div>
+    <div class="drop" id="aiDrop" tabindex="0" style="margin-top:12px">
+      <div class="ico">📸</div>
+      <b>سكرين شوت الأسئلة</b> — اضغط هنا ثم <code>Ctrl+V</code>، أو اسحب الصورة هنا (ينفع أكتر من صورة)
+      <div><button class="secondary" id="aiPick" type="button" style="margin-top:8px">أو اختار ملف…</button></div>
+    </div>
+    <input type="file" id="aiFile" accept="image/*" multiple hidden>
+    <div class="status" id="aiStatus"></div>
+    <div class="hint" id="aiNotes"></div>
+    <div id="padBox" style="display:none;margin-top:10px">
+      <label for="pad">هامش قص الشكل من السكرين شوت <output id="padVal">1.5%</output></label>
+      <input type="range" id="pad" min="0" max="12" step="0.5" value="1.5">
+      <div class="hint">لو الشكل اتقص ناقص زوّد الهامش، ولو دخل معاه حاجة زيادة قلّله.</div>
+    </div>
+  </section>
+
 
   <section class="panel" id="sizePanel">
     <h3>حجم الكارت <span class="tag">الكتابة والعناصر بتتظبط تلقائي</span></h3>
@@ -140,13 +216,15 @@ if (!window.MathJax || typeof window.MathJax.tex2svg !== 'function') {
         <select id="layout">
           <option value="text">نص فقط (الشكل العادي)</option>
           <option value="image">سؤال بصورة (رسم / شكل)</option>
+          <option value="essay">سؤال مقالي (بدون اختيارات)</option>
+          <option value="essayimg">سؤال مقالي بصورة (بدون اختيارات)</option>
         </select>
       </div>
       <div>
         <label for="num">رقم السؤال (اختياري)</label>
         <input id="num" dir="ltr" placeholder="12">
       </div>
-      <div>
+      <div id="correctBox">
         <label for="correct">الإجابة الصحيحة</label>
         <select id="correct">
           <option value="">بدون</option>
@@ -187,14 +265,15 @@ if (!window.MathJax || typeof window.MathJax.tex2svg !== 'function') {
     </div>
     <textarea id="q" spellcheck="false"></textarea>
     <div class="hint">
-      اكتب المعادلة بين <b>$ ... $</b> لتظهر داخل السطر، أو <b>$$ ... $$</b> لتظهر معادلة مستقلة في سطرها.
+      <b>Enter</b> = سطر جديد في الكارت، وسطر فاضي (Enter مرتين) = مسافة بين الفقرات.
+      <br>اكتب المعادلة بين <b>$ ... $</b> لتظهر داخل السطر، أو <b>$$ ... $$</b> لتظهر معادلة مستقلة في سطرها.
       جوه المعادلة استخدم أوامر LaTeX زي <code>T = mg\cos\theta</code> — والاتجاه بيتعامل معاها كوحدة LTR معزولة فمش بتلخبط العربي.
       <br>مثال: <code>احسب الشد $T=\frac{mv^2}{r}+mg$ في الخيط</code>
     </div>
     <div class="hint" id="mathState"></div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="optPanel">
     <h3>الاختيارات <span class="tag">المعادلات مسموحة هنا كمان</span></h3>
     <div class="opt-grid">
       <div><label for="a">الخيار A</label><input id="a" dir="auto" spellcheck="false"></div>
@@ -376,13 +455,23 @@ function parseSegs(text){
 
 function toBlocks(segs){
   const out = []; let cur = [];
+  const flush = () => { if (cur.length) { out.push({ type:'t', segs: cur }); cur = []; } };
   for (const s of segs){
     if (s.t === 'd'){
-      if (cur.length) { out.push({ type:'t', segs: cur }); cur = []; }
+      flush();
       out.push({ type:'d', latex: s.v });
+    } else if (s.t === 't' && /[\r\n]/.test(s.v)){
+      /* Enter في مربع النص = سطر جديد في الكارت، وسطر فاضي = مسافة بين الفقرات */
+      const parts = s.v.split(/\r\n|\r|\n/);
+      parts.forEach((p, i) => {
+        if (i > 0) flush();
+        if (i > 0 && i < parts.length - 1 && p.trim() === ''){ out.push({ type:'b' }); return; }
+        if (p === '') return;
+        cur.push({ t:'t', v: p });
+      });
     } else cur.push(s);
   }
-  if (cur.length) out.push({ type:'t', segs: cur });
+  flush();
   return out;
 }
 
@@ -452,6 +541,10 @@ function layoutBlocks(blocks, fs, o){
   const sp = mw(' ', fs);
   const lines = [];
   for (const b of blocks){
+    if (b.type === 'b'){
+      lines.push({ items: [], w: 0, spaceW: sp, fs, asc: fs * 0.55, desc: 0 });
+      continue;
+    }
     if (b.type === 'd'){
       const box = mathBox(b.latex, fs, true);
       if (box) lines.push({ display: box, items: [], w: box.w, spaceW: sp, fs,
@@ -482,6 +575,7 @@ function fitQuestion(text, o){
   while (r.lines.length > o.maxLines) { r.lines.pop(); trunc = true; }
   while (r.lines.length > 1 && blockHeight(r.lines, r.gap) > o.maxH) { r.lines.pop(); trunc = true; }
   if (trunc && r.lines.length){
+    while (r.lines.length > 1 && !r.lines[r.lines.length - 1].display && !r.lines[r.lines.length - 1].items.length) r.lines.pop();
     let last = r.lines[r.lines.length - 1];
     /* لو آخر سطر معادلة مستقلة، النقاط بتتحط في السطر اللي قبلها */
     if (last.display && r.lines.length > 1){ r.lines.pop(); last = r.lines[r.lines.length - 1]; }
@@ -585,6 +679,8 @@ function fitSingle(val, maxW, maxFs, minFs){
 const RED = '#FA0006', GREEN = '#02842A', BLACK = '#000000';
 const BASE_W = 1600, BASE_H = 603;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const isImg   = l => l === 'image' || l === 'essayimg';
+const isEssay = l => l === 'essay' || l === 'essayimg';   /* مقالي = بدون اختيارات */
 
 /* الكارت بيترسم دايمًا على لوحة عرضها 1600 وحدة، وارتفاعها بيتحدد من نسبة المقاس المطلوب.
    فأي مقاس (عرض × ارتفاع) بيطلع بنفس التصميم، والكتابة بتصغر/تكبر تلقائيًا لتناسب المساحة. */
@@ -607,7 +703,7 @@ function buildInto(s, d){
   el('path', { d:`M 24 104 V ${DH - 106} Q 24 ${DH - 27} 104 ${DH - 27} H 390`, fill:'none', stroke:GREEN, 'stroke-width':11, 'stroke-linecap':'round', 'stroke-linejoin':'round' }, s);
   el('path', { d:`M 1576 104 V ${DH - 106}`, fill:'none', stroke:BLACK, 'stroke-width':11, 'stroke-linecap':'round' }, s);
 
-  return d.layout === 'image' ? buildImageLayout(s, d, DH) : buildTextLayout(s, d, DH);
+  return isImg(d.layout) ? buildImageLayout(s, d, DH) : buildTextLayout(s, d, DH);
 }
 
 function drawBadge(s, d, x, y){
@@ -630,8 +726,9 @@ function buildTextLayout(s, d, DH){
   const mk = clamp(k, .6, 1), rk = clamp(k, .55, 1.6);
   const top = 43 * mk, bot = 54 * mk;
   const rowH = 98 * rk, rgap = 20 * rk, qgap = 37 * rk;
+  const essay = isEssay(d.layout);
   const optTop = DH - bot - rowH * 2 - rgap;
-  const qH = optTop - qgap - top;
+  const qH = (essay ? DH - bot : optTop - qgap) - top;
 
   const ls = clamp(qH / 253, .5, 1);
   const logo = el('image', { x: 42 + (119 - 119 * ls) / 2, y: top + 10, width: 119 * ls, height: 143 * ls, preserveAspectRatio:'xMidYMid meet' }, s);
@@ -644,13 +741,15 @@ function buildTextLayout(s, d, DH){
   const ofs = 65 * clamp(k, .8, 1);
   const L = fitQuestion(d.q, {
     maxW: 1260,
-    maxLines: Math.max(2, Math.round(4 * qH / 253)),
+    maxLines: essay ? 99 : Math.max(2, Math.round(4 * qH / 253)),
     maxH: Math.max(40, qH - ofs - 4),
     maxFs: Math.round(32 * clamp(Math.sqrt(k), 1, 1.7)),
     minFs: Math.max(9, Math.round(14 * Math.min(1, k))),
     lh: 1.22
   });
   drawQuestion(s, L, { top: top + ofs, rightEdge:1484, boxLeft:224, boxRight:1484, dir: dirOf(d.q) });
+
+  if (essay) return L;
 
   const row2 = optTop + rowH + rgap;
   const specs = [
@@ -693,14 +792,16 @@ function tightRect(G, d){
   return { x: G.cx - w / 2, y: G.cy - h / 2, w, h };
 }
 
+let clipSeq = 0;
 function buildImageLayout(s, d, DH){
   const F = fontStack(FAM);
   const k  = DH / BASE_H;
   const mk = clamp(k, .6, 1), rk = clamp(k, .55, 1.6);
   const top = 43 * mk, bot = 41 * mk;
   const rowH = 86 * rk, gap = 21 * rk;
+  const essay = isEssay(d.layout);
   const optY = DH - bot - rowH;
-  const panH = optY - gap - top;
+  const panH = (essay ? DH - bot : optY - gap) - top;
 
   const imgPW = clamp(Math.round(+d.imgPW || 640), 360, 1000);
   const tx0 = 60 + imgPW + 20;
@@ -711,9 +812,10 @@ function buildImageLayout(s, d, DH){
   let imgEl = null;
   if (d.img){
     const G = imgGeom(inner, d);
-    const cp = el('clipPath', { id:'imgclip' }, s);
+    const cid = 'imgclip' + (++clipSeq);
+    const cp = el('clipPath', { id:cid }, s);
     el('rect', { x:inner.x, y:inner.y, width:inner.w, height:inner.h, rx:20 }, cp);
-    const gg = el('g', { 'clip-path':'url(#imgclip)' }, s);
+    const gg = el('g', { 'clip-path':'url(#' + cid + ')' }, s);
     imgEl = el('image', { x:G.x, y:G.y, width:G.bw, height:G.bh, preserveAspectRatio:'xMidYMid meet' }, gg);
     imgEl.setAttributeNS(XL, 'xlink:href', d.img);
   } else {
@@ -730,13 +832,15 @@ function buildImageLayout(s, d, DH){
 
   const L = fitQuestion(d.q, {
     maxW: tw - 84,
-    maxLines: Math.max(3, Math.round(8 * panH / 412)),
+    maxLines: essay ? 99 : Math.max(3, Math.round(8 * panH / 412)),
     maxH: Math.max(40, panH - 112),
     maxFs: Math.round(30 * clamp(Math.sqrt(k), 1, 1.7)),
     minFs: Math.max(9, Math.round(13 * Math.min(1, k))),
     lh: 1.35
   });
   drawQuestion(s, L, { top: top + 101, rightEdge:1500, boxLeft: tx0 + 40, boxRight:1500, dir: dirOf(d.q) });
+
+  if (essay){ L.imgRef = { inner, imgEl }; return L; }
 
   const specs = [
     ['A', 1179, GREEN, d.a],
@@ -772,7 +876,8 @@ const DEFAULTS = {
   a: '$5\\,\\text{N}$', b: '$10\\,\\text{N}$', c: '$15\\,\\text{N}$', d: '$20\\,\\text{N}$',
   font: 'Cairo', layout: 'text', num: '', correct: '', showAnswer: true,
   W: 1600, H: 603, lock: false,
-  img: null, imgNW: 0, imgNH: 0, imgScale: 1, imgX: 0, imgY: 0, imgPW: 640
+  img: null, imgNW: 0, imgNH: 0, imgScale: 1, imgX: 0, imgY: 0, imgPW: 640,
+  srcId: null, box: null, pad: 1.5, notes: []
 };
 let S = { ...DEFAULTS };
 const KEY = 'qcard-v2';
@@ -809,21 +914,24 @@ function render(){
   FAM = S.font || 'Cairo';
   const src = $('card');
   src.classList.remove('dragging');
-  const L = buildInto(src, S);
+  const L = buildInto(src, { ...S, num: S.num || numFor(deck.cur) });
   live = { ref: (L && L.imgRef) || null, ui: null };
   drawOverlay(src);
 
   const w = $('warn');
   let msg = '';
   if (L && L.trunc) msg = '⚠ نص السؤال أطول من المساحة — تم قصّه عند آخر سطر. اختصر النص أو كبّر ارتفاع الكارت' +
-    (S.layout === 'image' ? ' أو قلّل عرض منطقة الصورة.' : ' أو استخدم الشكل «سؤال بصورة».');
+    (isImg(S.layout) ? ' أو قلّل عرض منطقة الصورة.' : (isEssay(S.layout) ? '' : ' أو استخدم الشكل «سؤال بصورة».'));
   if (!MJOK) msg = (msg ? msg + '<br>' : '') + '⚠ محرّك المعادلات لم يتحمّل، فالمعادلات ظاهرة كنص خام.';
   w.innerHTML = msg;
   w.classList.toggle('on', !!msg);
 
-  $('imgPanel').style.display = S.layout === 'image' ? 'block' : 'none';
+  $('imgPanel').style.display = isImg(S.layout) ? 'block' : 'none';
+  $('optPanel').style.display = isEssay(S.layout) ? 'none' : '';
+  $('correctBox').style.display = isEssay(S.layout) ? 'none' : '';
   updateSizeUI();
-  if (S.layout === 'image' && S.img && !(S.imgNW > 0)) probeDims(S.img);
+  if (isImg(S.layout) && S.img && !(S.imgNW > 0)) probeDims(S.img);
+  deckSync();
   save();
 }
 
@@ -1143,10 +1251,10 @@ function probeDims(src){
 }
 
 function setImage(dataUrl, dims){
-  S.img = dataUrl;
+  S.img = dataUrl; S.srcId = null; S.box = null;
   S.imgScale = 1; S.imgX = 0; S.imgY = 0;
   S.imgNW = dims ? dims.w : 0; S.imgNH = dims ? dims.h : 0;
-  if (dataUrl) S.layout = 'image';
+  if (dataUrl && !isImg(S.layout)) S.layout = isEssay(S.layout) ? 'essayimg' : 'image';
   syncUI();
   render();
 }
@@ -1166,7 +1274,8 @@ function loadImageFile(file){
       const x = c.getContext('2d');
       x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
       x.drawImage(im, 0, 0, w, h);
-      setImage(c.toDataURL('image/png'), { w, h });
+      const o = $('gEnh').checked ? enhanceCanvas(c) : c;
+      setImage(o.toDataURL('image/png'), { w: o.width, h: o.height });
       status('✔ تم إدراج الصورة — اسحبها لتحريكها، وعجلة الماوس أو الدوائر الخضراء في الأركان للتكبير والتصغير.');
       setTimeout(() => status(''), 7000);
     };
@@ -1220,6 +1329,7 @@ async function downloadBatch(){
   const st = await loadFont(S.font);
   try { await document.fonts.ready; } catch(e){}
   render();
+  await deckBoot();
 
   /* الخطوط بتوصل بعد أول رسم أحيانًا — نعيد الرسم لما تحميلها يخلص
      عشان القياس والرسم يستخدموا نفس الخط (منع تداخل الكلمات). */
@@ -1339,6 +1449,7 @@ async function downloadBatch(){
     if (!hasFiles(e)) return;
     e.preventDefault();
     dragDepth = 0; $('veil').classList.remove('on');
+    if (e.target.closest && e.target.closest('#aiDrop')) return;
     const f = Array.from(e.dataTransfer.files).find(f => f.type.startsWith('image/'));
     if (f) loadImageFile(f); else status('الملف اللي سحبته مش صورة.', true);
   });
@@ -1382,9 +1493,692 @@ async function downloadBatch(){
   window.addEventListener('resize', () => {});
 })();
 
+/* ============ v3: الذكاء الاصطناعي + سلسلة الأسئلة + التصدير ============ */
+const QF = ['q','a','b','c','d','layout','num','correct','showAnswer','img','imgNW','imgNH','imgScale','imgX','imgY','imgPW','srcId','box','pad','notes'];
+const QDEF = { q:'', a:'', b:'', c:'', d:'', layout:'text', num:'', correct:'', showAnswer:true, img:null, imgNW:0, imgNH:0, imgScale:1, imgX:0, imgY:0, imgPW:640, srcId:null, box:null, pad:1.5, notes:[] };
+const pickQ = o => { const r = {}; QF.forEach(k => { if (o[k] !== undefined) r[k] = o[k]; }); return r; };
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[c]));
+let deck = { cards:[{ ...QDEF }], cur:0, srcs:{}, autoNum:true };
+const srcCache = {};
+const numFor = i => deck.autoNum && deck.cards.length > 1 ? String(i + 1) : '';
+const eff = i => { const c = deck.cards[i]; return { ...S, ...QDEF, ...c, num: c.num || numFor(i) }; };
+const isBlank = c => !c.img && ((c.q === DEFAULTS.q && c.a === DEFAULTS.a && c.b === DEFAULTS.b) || (!c.q.trim() && !c.a.trim() && !c.b.trim() && !c.c.trim() && !c.d.trim()));
+const dkSay = m => { $('dkInfo').textContent = m || ''; };
+
+/* ---------- حفظ السلسلة (IndexedDB) ---------- */
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('qcard-deck', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function idbPut(v){ try { const db = await idb(); db.transaction('k', 'readwrite').objectStore('k').put(v, 'deck'); } catch(e){} }
+async function idbGet(){ try { const db = await idb(); return await new Promise(res => { const q = db.transaction('k').objectStore('k').get('deck'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); } catch(e){ return null; } }
+
+/* ---------- السلسلة ---------- */
+let dkT = 0, dkS = 0;
+function deckSync(){
+  deck.cards[deck.cur] = pickQ(S);
+  clearTimeout(dkT); dkT = setTimeout(() => drawThumb(deck.cur), 350);
+  clearTimeout(dkS); dkS = setTimeout(() => idbPut(deck), 900);
+  aiUI();
+}
+function drawThumb(i){
+  const b = $('strip').children[i]; if (!b) return;
+  try { buildInto(b.querySelector('svg'), eff(i)); } catch(e){}
+}
+function drawStrip(){
+  const st = $('strip'); st.innerHTML = '';
+  deck.cards.forEach((_, i) => {
+    const b = document.createElement('div');
+    b.className = 'th' + (i === deck.cur ? ' cur' : '');
+    b.innerHTML = '<svg viewBox="0 0 1600 603"></svg><i>' + (i + 1) + '</i>';
+    b.onclick = () => goCard(i);
+    st.appendChild(b);
+    drawThumb(i);
+  });
+  $('deckCount').textContent = deck.cards.length;
+  const c = st.children[deck.cur]; if (c && c.scrollIntoView) c.scrollIntoView({ block:'nearest', inline:'nearest' });
+}
+function loadCur(){
+  S = { ...S, ...QDEF, ...deck.cards[deck.cur] };
+  syncUI(); render(); drawStrip();
+}
+function goCard(i){ deckSync(); deck.cur = clamp(i, 0, deck.cards.length - 1); loadCur(); }
+function addCard(data){
+  deckSync();
+  deck.cards.splice(deck.cur + 1, 0, { ...QDEF, layout:S.layout, imgPW:S.imgPW, ...data });
+  deck.cur++; loadCur();
+}
+function delCard(){
+  deckSync();
+  if (deck.cards.length === 1) deck.cards[0] = { ...QDEF, layout:S.layout, imgPW:S.imgPW };
+  else { deck.cards.splice(deck.cur, 1); deck.cur = Math.min(deck.cur, deck.cards.length - 1); }
+  loadCur();
+}
+function moveCard(d){
+  deckSync();
+  const j = deck.cur + d; if (j < 0 || j >= deck.cards.length) return;
+  [deck.cards[deck.cur], deck.cards[j]] = [deck.cards[j], deck.cards[deck.cur]];
+  deck.cur = j; loadCur();
+}
+
+/* ---------- تنظيف LaTeX والأقواس ---------- */
+function texOK(t){
+  try { const o = MathJax.tex2svg(t, { display:false }); return !o.querySelector('[data-mjx-error],[data-mml-node="merror"]'); } catch(e){ return false; }
+}
+function fixTex(t){
+  const o = (t.match(/\{/g) || []).length, c = (t.match(/\}/g) || []).length;
+  if (o > c) t += '}'.repeat(o - c);
+  return t.replace(/\\+$/, '');
+}
+/* قوس مقلوب في النص العادي: " )كلام( " ← " (كلام) " */
+function fixBr(t){
+  return t.split('\n').map(line => {
+    const a = line.split('');
+    for (const [o, c] of [['(', ')'], ['[', ']']]){
+      const st = [], orph = [];
+      a.forEach((ch, i) => { if (ch === o) st.push(i); else if (ch === c){ if (st.length) st.pop(); else orph.push(i); } });
+      for (const ci of orph){
+        if (ci > 0 && !/\s/.test(a[ci - 1])) continue;
+        const k = st.findIndex(oi => oi > ci && oi - ci < 90 && (oi === a.length - 1 || /[\s.,،:؛؟?!]/.test(a[oi + 1])));
+        if (k < 0) continue;
+        const oi = st.splice(k, 1)[0]; a[ci] = o; a[oi] = c;
+      }
+    }
+    return a.join('');
+  }).join('\n');
+}
+function cleanTex(s){
+  const notes = [];
+  s = String(s == null ? '' : s).replace(/\f/g, '\\f').replace(/\x08/g, '\\b').replace(/\t/g, '\\t').replace(/\r\n?/g, '\n');
+  s = s.replace(/```[a-z]*/gi, '').replace(/\\\[([\s\S]+?)\\\]/g, '$$$$$1$$$$').replace(/\\\(([\s\S]+?)\\\)/g, '$$$1$$');
+  s = s.replace(/([(\[])\s*\$([^$\n]+?)\$\s*([)\]])/g, (m, o, x, c) => '$' + o + x + c + '$');
+  const M = [];
+  let t = s.replace(/\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g, m => { M.push(m); return '\uE000'; });
+  const fx = fixBr(t);
+  if (fx !== t){ notes.push('اتصلّح قوس مقلوب في النص.'); t = fx; }
+  s = t.replace(/\uE000/g, () => M.shift());
+  if (((s.replace(/\\\$/g, '').match(/\$/g)) || []).length % 2) notes.push('⚠ علامة $ ناقصة — راجع المعادلات.');
+  if (MJOK) s = s.replace(/\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g, (m, d, i) => {
+    let tex = d !== undefined ? d : i;
+    if (!texOK(tex)){
+      const f = fixTex(tex);
+      if (texOK(f)){ tex = f; notes.push('اتصلّحت معادلة فيها حاصرة ناقصة.'); }
+      else notes.push('⚠ معادلة فيها خطأ: ' + tex.slice(0, 40));
+    }
+    return d !== undefined ? '$$' + tex + '$$' : '$' + tex + '$';
+  });
+  return { s, notes };
+}
+
+/* ---------- الصور: قص وتحسين ---------- */
+function cvs(im, max){
+  const k = Math.min(1, max / Math.max(im.width, im.height));
+  const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+  return c;
+}
+function growBox(src, b){
+  let [y0, x0, y1, x1] = b.map(v => clamp(+v || 0, 0, 1000));
+  if (y1 < y0) [y0, y1] = [y1, y0];
+  if (x1 < x0) [x0, x1] = [x1, x0];
+  const k = Math.min(1, 700 / Math.max(src.width, src.height));
+  const w = Math.max(2, Math.round(src.width * k)), h = Math.max(2, Math.round(src.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently:true }); g.drawImage(src, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data;
+  const gr = (x, y) => { const o = (y * w + x) * 4; return d[o] * .3 + d[o + 1] * .59 + d[o + 2] * .11; };
+  const X0 = clamp(Math.round(x0 * w / 1000), 0, w - 1), X1 = clamp(Math.round(x1 * w / 1000), 0, w - 1);
+  const Y0 = clamp(Math.round(y0 * h / 1000), 0, h - 1), Y1 = clamp(Math.round(y1 * h / 1000), 0, h - 1);
+  const hist = new Uint32Array(256); let n = 0;
+  for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++){ hist[gr(x, y) | 0]++; n++; }
+  let acc = 0, bg = 255;
+  for (let v = 255; v >= 0; v--){ acc += hist[v]; if (acc > n * .1){ bg = v; break; } }
+  const thr = bg * .62;
+  const row = (y, a, z) => { for (let x = a; x <= z; x++) if (gr(x, y) < thr) return true; return false; };
+  const col = (x, a, z) => { for (let y = a; y <= z; y++) if (gr(x, y) < thr) return true; return false; };
+  const cap = Math.round(Math.max(w, h) * .03);
+  let a = Y0, z = Y1, l = X0, r = X1;
+  for (let i = 0; i < cap && a > 0 && row(a, l, r); i++) a--;
+  for (let i = 0; i < cap && z < h - 1 && row(z, l, r); i++) z++;
+  for (let i = 0; i < cap && l > 0 && col(l, a, z); i++) l--;
+  for (let i = 0; i < cap && r < w - 1 && col(r, a, z); i++) r++;
+  if (a === Y0 && z === Y1 && l === X0 && r === X1) return [y0, x0, y1, x1];
+  return [a * 1000 / h, l * 1000 / w, (z + 1) * 1000 / h, (r + 1) * 1000 / w];
+}
+function cropFrom(src, box, padPct){
+  try { box = growBox(src, box); } catch(e){}
+  let [y0, x0, y1, x1] = box.map(v => clamp(+v || 0, 0, 1000) / 1000);
+  if (y1 < y0) [y0, y1] = [y1, y0];
+  if (x1 < x0) [x0, x1] = [x1, x0];
+  const W = src.width, H = src.height, p = padPct / 100;
+  const sx = Math.max(0, Math.floor((x0 - p) * W)), sy = Math.max(0, Math.floor((y0 - p) * H));
+  const ex = Math.min(W, Math.ceil((x1 + p) * W)), ey = Math.min(H, Math.ceil((y1 + p) * H));
+  const w = Math.max(8, ex - sx), h = Math.max(8, ey - sy);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(src, sx, sy, w, h, 0, 0, w, h);
+  return c;
+}
+/* تكبير على مراحل + ضبط مستوى الأبيض + شحذ خفيف. مفيش أي إضافة أو تغيير لمحتوى الرسم. */
+function enhanceCanvas(src){
+  const side = Math.max(src.width, src.height);
+  const f = Math.min(clamp(1500 / side, 1, 4), 2400 / side);
+  const tw = Math.round(src.width * f), th = Math.round(src.height * f);
+  let cur = src;
+  while (cur.width < tw){
+    const nw = Math.min(tw, cur.width * 2), nh = Math.round(cur.height * nw / cur.width);
+    const n = document.createElement('canvas'); n.width = nw; n.height = nh;
+    const x = n.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, nw, nh); cur = n;
+  }
+  if (cur.width > tw){
+    const n = document.createElement('canvas'); n.width = tw; n.height = th;
+    const x = n.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, tw, th); cur = n;
+  }
+  const w = cur.width, h = cur.height, x = cur.getContext('2d');
+  const id = x.getImageData(0, 0, w, h), d = id.data;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 4) hist[(d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8]++;
+  const tot = w * h; let lo = 0, hi = 255, acc = 0;
+  for (let v = 0; v < 256; v++){ acc += hist[v]; if (acc > tot * .004){ lo = v; break; } }
+  acc = 0;
+  for (let v = 255; v >= 0; v--){ acc += hist[v]; if (acc > tot * .004){ hi = v; break; } }
+  let pk = 128; for (let v = 129; v < 256; v++) if (hist[v] > hist[pk]) pk = v;
+  if (hist[pk] > tot * .25) hi = pk;   /* لون الخلفية السائد = الأبيض (بيتجاهل هالة التكبير) */
+  lo = Math.min(lo, 40);
+  if (hi > 190 && hi - lo > 60){
+    const k = 255 / (hi - lo);
+    for (let i = 0; i < d.length; i += 4){ d[i] = (d[i] - lo) * k; d[i + 1] = (d[i + 1] - lo) * k; d[i + 2] = (d[i + 2] - lo) * k; }
+  }
+  const tmp = new Uint16Array(d.length), bl = new Uint8ClampedArray(d.length);
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++){
+    const o = (y * w + xx) * 4, l = xx ? o - 4 : o, r = xx < w - 1 ? o + 4 : o;
+    for (let c = 0; c < 3; c++) tmp[o + c] = d[l + c] + d[o + c] + d[r + c];
+  }
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++){
+    const o = (y * w + xx) * 4, u = y ? o - w * 4 : o, dn = y < h - 1 ? o + w * 4 : o;
+    for (let c = 0; c < 3; c++) bl[o + c] = (tmp[u + c] + tmp[o + c] + tmp[dn + c]) / 9;
+  }
+  for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = d[i + c] + .6 * (d[i + c] - bl[i + c]);
+  x.putImageData(id, 0, 0);
+  return cur;
+}
+function setCardImage(c, canvas){
+  const o = $('gEnh').checked ? enhanceCanvas(canvas) : canvas;
+  c.img = o.toDataURL('image/png'); c.imgNW = o.width; c.imgNH = o.height; c.imgScale = 1; c.imgX = 0; c.imgY = 0;
+}
+async function getSrc(id){
+  if (srcCache[id]) return srcCache[id];
+  const im = new Image(); await new Promise((res, rej) => { im.onload = res; im.onerror = rej; im.src = deck.srcs[id]; });
+  return (srcCache[id] = cvs(im, 4000));
+}
+let padT = 0;
+function onPad(e){
+  S.pad = +e.target.value; $('padVal').textContent = S.pad + '%';
+  clearTimeout(padT);
+  padT = setTimeout(async () => {
+    if (!S.srcId || !S.box || !deck.srcs[S.srcId]) return;
+    try { setCardImage(S, cropFrom(await getSrc(S.srcId), S.box, S.pad)); render(); } catch(e){}
+  }, 250);
+}
+function aiUI(){
+  const fig = S.srcId && S.box && deck.srcs[S.srcId] && isImg(S.layout);
+  $('padBox').style.display = fig ? '' : 'none';
+  if (fig){ $('pad').value = S.pad; $('padVal').textContent = S.pad + '%'; }
+  $('aiNotes').innerHTML = (S.notes && S.notes.length) ? '<b>ملاحظات القراءة:</b><br>' + S.notes.map(esc).join('<br>') : '';
+}
+
+/* ---------- Gemini ---------- */
+const GK = 'qcard-gemini';
+const gget = () => { try { return JSON.parse(localStorage.getItem(GK) || '{}'); } catch(e){ return {}; } };
+const gset = o => { try { localStorage.setItem(GK, JSON.stringify({ ...gget(), ...o })); } catch(e){} };
+const aiSay = (m, err) => { const n = $('aiStatus'); n.innerHTML = m || ''; n.classList.toggle('on', !!m); n.classList.toggle('err', !!err); };
+const SCHEMA = { type:'OBJECT', required:['questions'], properties:{ questions:{ type:'ARRAY', items:{ type:'OBJECT', required:['type','text','has_figure'], properties:{
+  type:{ type:'STRING', enum:['mcq','essay'] }, text:{ type:'STRING' },
+  a:{ type:'STRING' }, b:{ type:'STRING' }, c:{ type:'STRING' }, d:{ type:'STRING' },
+  correct:{ type:'STRING' }, has_figure:{ type:'BOOLEAN' }, figure_box:{ type:'ARRAY', items:{ type:'NUMBER' } },
+  notes:{ type:'ARRAY', items:{ type:'STRING' } } } } } } };
+
+function aiPrompt(){
+  const ctx = $('gCtx').value.trim(), fix = $('gFix').checked;
+  return `أنت مساعد دقيق لنقل أسئلة الامتحانات من صورة إلى بيانات منظّمة. اقرأ الصورة واستخرج كل سؤال فيها بالترتيب.
+
+القواعد:
+1) انقل نص السؤال كما هو بالضبط. لا تحلّه ولا تعيد صياغته ولا تضيف شيئًا. لا تكتب الإجابة الصحيحة (correct) إلا لو كانت معلَّمة بوضوح داخل الصورة، وإلا اتركها فارغة.
+2) type: "mcq" لو للسؤال اختيارات، و"essay" لو مقالي بدون اختيارات. في المقالي اكتب نص السؤال ثم المطلوب (أ، ب، ج… أو 1، 2…) كل مطلوب في سطر مستقل (سطر جديد) بعد نص السؤال.
+3) الاختيارات a و b و c و d بالترتيب (لو مكتوبة أ ب ج د أو 1 2 3 4 حوّلها بالترتيب)، واكتب قيمة الاختيار فقط بدون حرف الترقيم. لو فيه أكتر من 4 اختيارات اكتب أول 4 ونبّه في notes.
+4) الرياضيات والرموز: كل رقم مع وحدته، وكل متغيّر أو رمز أو معادلة أو كسر أو جذر أو رمز كيميائي، وأي حروف لاتينية، اكتبها بصيغة LaTeX بين $...$ (وبين $$...$$ للمعادلة المستقلة في سطرها). الوحدات داخل \\text{} مسبوقة بـ \\, مثل $m=2\\,\\text{kg}$. استخدم \\times و \\frac{}{} و \\sqrt{} و \\vec{} و ^{\\circ} و \\Omega و \\mu وغيرها.
+5) الأقواس () [] اللي بتحيط بمعادلة أو رقم لازم تكون جوه نفس الـ $...$ مثل $(x+1)^2$ وليس ($x+1$). ممنوع تحط كلام عربي جوه $...$ حتى داخل \\text — الكلام العربي برّه فقط. لا تعكس الأقواس ولا تغيّر ترتيبها. لا تستخدم \\( \\) ولا \\[ \\]. لو محتاج علامة الدولار نفسها اكتبها \\$.
+6) الشكل: لو السؤال فيه شكل مصوّر (رسم بياني، دائرة كهربية، هندسة، جدول مصوّر…) اجعل has_figure=true وحدّد في figure_box المستطيل المحيط بالشكل وحده (من غير نص السؤال ولا الاختيارات، ويشمل كل ما يخصه: أسهم وأبعاد وحروف وأرقام ووحدات وعناوين المحاور ومفتاح الرسم، ولا تقصّه من أي حافة) بالصيغة [ymin, xmin, ymax, xmax] بقيم من 0 إلى 1000 نسبةً لأبعاد الصورة كلها. لو مفيش شكل اجعل has_figure=false. ولو أكتر من سؤال بيشتركوا في نفس الشكل، كرّر نفس figure_box في كل سؤال منهم.
+7) ${fix ? 'صحّح أخطاء الكتابة والإملاء الواضحة فقط (حروف مبدّلة، همزات، مسافات زائدة) دون تغيير أي رقم أو معنى، واذكر كل تصحيح في notes.' : 'انقل النص بأخطائه كما هو دون أي تصحيح.'}
+8) في notes اذكر بجملة قصيرة بالعربي أي جزء مش واضح أو مشكوك فيه.
+9) رقم السؤال (1، 2، س1، السؤال الأول…) وعلامات الاختيارات (أ) (ب) (a) (A) ممنوع تدخل في text ولا في a و b و c و d.
+10) لو فيه معطيات مشتركة بين أكتر من سؤال (مثل: استخدم البيانات للإجابة عن الأسئلة 3 و4)، اكتب المعطيات المشتركة في أول نص كل سؤال منهم.
+11) لا تدمج سؤالين في واحد ولا تقسّم سؤال على اثنين، ولا تتخطى أي سؤال حتى لو مقطوع عند حافة الصورة — انقل المقروء ونبّه في notes. لا تخمّن رقمًا أو رمزًا مش واضح: اكتب أقرب قراءة ونبّه في notes.${ctx ? '\nسياق إضافي من المستخدم: ' + ctx : ''}`;
+}
+
+/* ---------- Gemini: سرعة + تبديل تلقائي بين الموديلات ---------- */
+const GEM_ROOT = 'https://generativelanguage.googleapis.com/v1beta/models';
+const GEM_SEED = ['gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite'];
+const GEM_BAD = /tts|image|live|audio|embedding|robotics|computer|omni|-exp|thinking|learnlm|gemma|aqa|vision|customtools/;
+const gemOK = m => /^gemini/.test(m) && !GEM_BAD.test(m);
+const gemVer = m => { const x = String(m).match(/gemini-(\d+(?:\.\d+)?)/); return x ? parseFloat(x[1]) : 0; };
+const gemTier = m => /pro/.test(m) ? 1 : /lite/.test(m) ? 2 : 0;   /* flash الأول، بعدين pro، وlite آخر حاجة */
+const gemFam = m => String(m).replace(/-preview-\d[\w-]*$/, '-preview').replace(/-\d{3}$/, '');
+const badUntil = {};   /* موديل ← وقت راحته (بعد ما يتعب بيتأجّل ويترتّب في آخر القايمة) */
+const fail = (kind, msg, why) => Object.assign(new Error(msg), { kind, why: why || msg });
+
+/* ترتيب الموديلات: المختار أولًا، وبعدين الباقي من الأحدث للأقدم. المتعبين بيروحوا آخر القايمة. */
+function gemChain(){
+  const g = gget(), pick = String(g.model || '').trim().replace(/^models\//, '');
+  const pool = (g.models && g.models.length) ? g.models : GEM_SEED;
+  const seen = new Set(), rest = [];
+  pool.filter(gemOK).sort((a, b) => gemTier(a) - gemTier(b) || gemVer(b) - gemVer(a)).forEach(m => {
+    const f = gemFam(m);
+    if (m !== pick && f !== gemFam(pick) && !seen.has(f)){ seen.add(f); rest.push(m); }
+  });
+  const all = (pick ? [pick] : []).concat(rest).slice(0, 8), now = Date.now();
+  return all.filter(m => !(badUntil[m] > now)).concat(all.filter(m => badUntil[m] > now && badUntil[m] !== Infinity));
+}
+
+/* أهم سبب للبطء: موديلات Gemini 3 بتفكّر «عالي» تلقائيًا، والقراءة مش محتاجة تفكير. وكمان temperature=0 على Gemini 3 بيعمل تكرار/لفّ. */
+function gemCfg(model, noThink){
+  const m = String(model).toLowerCase(), v = gemVer(m);
+  const cfg = { responseMimeType:'application/json', responseSchema:SCHEMA, maxOutputTokens:16384 };
+  if (v && v < 3) cfg.temperature = 0;
+  if (!noThink){
+    if (v >= 3) cfg.thinkingConfig = { thinkingLevel: /pro/.test(m) ? 'low' : 'minimal' };
+    else if (/2\.5/.test(m)) cfg.thinkingConfig = { thinkingBudget: /pro/.test(m) ? 128 : 0 };
+  }
+  return cfg;
+}
+
+async function gemRefreshModels(key, quiet){
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const r = await fetch(GEM_ROOT + '?pageSize=200', { headers:{ 'x-goog-api-key':key }, signal:ctl.signal });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j.error && j.error.message) || 'HTTP ' + r.status);
+    const ms = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', '')).filter(gemOK);
+    gset({ models: ms });
+    $('gModels').innerHTML = ms.map(m => '<option value="' + m + '">').join('');
+    return ms;
+  } catch(e){ if (!quiet) throw e; return []; }
+  finally { clearTimeout(to); }
+}
+
+/* محاولة واحدة على موديل واحد */
+async function gemTry(model, key, b64, noThink){
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 80000);
+  let res, j;
+  try {
+    res = await fetch(GEM_ROOT + '/' + encodeURIComponent(model) + ':generateContent', {
+      method:'POST', signal:ctl.signal, headers:{ 'Content-Type':'application/json', 'x-goog-api-key':key },
+      body: JSON.stringify({
+        contents:[{ role:'user', parts:[{ text: aiPrompt() }, { inline_data:{ mime_type:'image/jpeg', data:b64 } }] }],
+        generationConfig: gemCfg(model, noThink)
+      })
+    });
+    j = await res.json().catch(() => ({}));
+  } catch(e){
+    throw fail('busy', 'تعذّر الاتصال: ' + ((e && e.message) || e), e && e.name === 'AbortError' ? 'اتأخر أوي' : 'الاتصال فيه مشكلة');
+  } finally { clearTimeout(to); }
+  const st = res.status, m = (j.error && j.error.message) || ('HTTP ' + st);
+  if (!res.ok){
+    if (st === 400 && /API key|API_KEY/i.test(m)) throw fail('fatal', 'المفتاح غير صالح — راجعه.');
+    if (st === 401) throw fail('fatal', 'المفتاح مرفوض — راجعه.');
+    if (st === 400 && /thinking/i.test(m) && !noThink) throw fail('nothink', m);
+    if (st === 404) throw fail('dead', 'الموديل "' + model + '" مش متاح.', 'مش متاح');
+    if (st === 429) throw fail('busy', m, 'عليه ضغط / خلصت حصته');
+    if (st >= 500 || st === 408) throw fail('busy', m, 'مشغول');
+    throw fail('skip', m, 'رفض الطلب');
+  }
+  const cand = j.candidates && j.candidates[0];
+  const txt = cand && cand.content && cand.content.parts ? cand.content.parts.filter(p => !p.thought).map(p => p.text || '').join('') : '';
+  if (!txt) throw fail('busy', 'الموديل مرجّعش نتيجة' + (j.promptFeedback && j.promptFeedback.blockReason ? ' (محجوب: ' + j.promptFeedback.blockReason + ')' : ''), 'مرجّعش نتيجة');
+  let out;
+  try { out = JSON.parse(txt.replace(/^\s*```(?:json)?|```\s*$/g, '').trim()); }
+  catch(e){ throw fail('busy', 'الرد مش JSON سليم', cand.finishReason === 'MAX_TOKENS' ? 'الرد اتقطع' : 'رد مش مظبوط'); }
+  if (!out || !Array.isArray(out.questions)) throw fail('busy', 'شكل الرد غلط', 'رد مش مظبوط');
+  return out;
+}
+
+/* بيجرّب الموديلات واحد ورا التاني — مش بيقف غير لما يطلع نتيجة (أو المفتاح نفسه غلط) */
+async function gemini(b64, say){
+  const g = gget();
+  if (!g.key) throw fail('fatal', 'اكتب مفتاح Gemini API الأول.');
+  if (!(g.models && g.models.length)) await gemRefreshModels(g.key, true);
+  let last = null, empties = 0, emptyOut = null;
+  for (let pass = 0; pass < 4; pass++){
+    const tried = new Set();
+    for (;;){
+      const model = gemChain().find(m => !tried.has(m));
+      if (!model) break;
+      tried.add(model);
+      let noThink = false;
+      for (let a = 0; a < 2; a++){
+        try {
+          const out = await gemTry(model, g.key, b64, noThink);
+          delete badUntil[model];
+          out._model = model;
+          if (!out.questions.length){ emptyOut = out; if (++empties >= 2) return out; break; }
+          return out;
+        } catch(e){
+          if (e.kind === 'nothink'){ noThink = true; continue; }   /* الموديل مش بيقبل إعداد التفكير → نعيد من غيره */
+          if (e.kind === 'fatal') throw e;
+          last = e;
+          badUntil[model] = e.kind === 'dead' ? Infinity : Date.now() + (e.kind === 'skip' ? 600000 : 60000);
+          const nxt = gemChain().find(m => !tried.has(m));
+          if (say) say('⚠ ' + model + ': ' + e.why + (nxt ? ' — بدّل على ' + nxt : ''));
+          break;
+        }
+      }
+    }
+    if (pass < 3){
+      const w = [3, 6, 10][pass];
+      if (say) say('⏳ كل الموديلات مشغولة دلوقتي — بيحاول تاني بعد ' + w + ' ثواني…');
+      await sleep(w * 1000);
+    }
+  }
+  if (emptyOut) return emptyOut;
+  throw fail('failed', 'كل الموديلات فشلت — آخر خطأ: ' + (last ? last.why + ' (' + String(last.message).slice(0, 120) + ')' : '؟') + '. جرّب تاني بعد شوية.');
+}
+
+async function mkCard(q, sid, src){
+  const notes = (q.notes || []).map(String);
+  const T = s => { const r = cleanTex(s); notes.push(...r.notes); return r.s; };
+  const essay = q.type === 'essay';
+  const c = { ...QDEF, q:T(q.text), notes };
+  if (!essay){
+    c.a = T(q.a); c.b = T(q.b); c.c = T(q.c); c.d = T(q.d);
+    if (!c.a || !c.b || !c.c || !c.d) notes.push('⚠ فيه اختيار فاضي — راجع الصورة (ممكن الاختيارات صور أو السؤال مقالي).');
+    const k = String(q.correct || '').trim().toUpperCase();
+    c.correct = k && 'ABCD'.includes(k) ? k : '';
+  }
+  const fb = Array.isArray(q.figure_box) ? q.figure_box.map(Number) : [];
+  const ok = !!q.has_figure && fb.length === 4 && fb.every(Number.isFinite) && Math.abs(fb[2] - fb[0]) >= 30 && Math.abs(fb[3] - fb[1]) >= 30;
+  c.layout = essay ? (ok ? 'essayimg' : 'essay') : (ok ? 'image' : 'text');
+  if (ok){
+    c.srcId = sid; c.box = fb;
+    setCardImage(c, cropFrom(src, c.box, c.pad));
+  } else if (q.has_figure) notes.push('السؤال فيه شكل بس مكانه ما اتحدّدش — ضيفه يدويًا.');
+  return c;
+}
+
+function fileToImg(file){
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('تعذّر قراءة الصورة.')); im.src = fr.result; };
+    fr.onerror = () => rej(new Error('تعذّر قراءة الملف.'));
+    fr.readAsDataURL(file);
+  });
+}
+
+let aiBusy = false, aiFailed = [];
+function aiGate(n){
+  let act = 0; const q = [];
+  const go = () => { while (act < n && q.length){ act++; const t = q.shift(); t.f().then(t.res, t.rej).finally(() => { act--; go(); }); } };
+  return f => new Promise((res, rej) => { q.push({ f, res, rej }); go(); });
+}
+function aiRetry(){ const f = aiFailed; aiFailed = []; if (f.length) aiRun(f); }
+
+async function aiRun(files){
+  files = files.filter(f => f && f.type && f.type.startsWith('image/'));
+  if (!files.length) return aiSay('الملف مش صورة.', true);
+  if (aiBusy) return aiSay('⏳ فيه قراءة شغّالة دلوقتي — استنى تخلص وبعدين ارمي الصور.', true);
+  aiBusy = true; $('aiDrop').classList.add('busy');
+  const total = files.length;
+  let done = 0, made = 0, first = -1, note = '', fatal = null;
+  const used = new Set(), failed = [], why = [];
+  const paint = () => aiSay('⏳ الذكاء الاصطناعي بيقرأ ' + (total > 1 ? 'الصور (' + done + ' من ' + total + ' خلصت)' : 'الصورة') + '…' + (note ? '<br>' + esc(note) : ''));
+  paint();
+  const gate = aiGate(3);   /* 3 صور بتتقرا في نفس الوقت، والنتايج بتترتّب زي ما هي */
+  const jobs = files.map((f, n) => gate(async () => {
+    if (fatal) return { n, skip:true };
+    try {
+      const im = await fileToImg(f);
+      const src = cvs(im, 3200);
+      const out = await gemini(cvs(im, 2560).toDataURL('image/jpeg', .9).split(',')[1], m => { note = m; paint(); });
+      note = ''; return { n, src, out };
+    } catch(e){ if (e && e.kind === 'fatal') fatal = e; return { n, err:e }; }
+  }));
+  for (let n = 0; n < total; n++){
+    const r = await jobs[n];
+    done++;
+    if (r.skip){ failed.push(files[n]); continue; }
+    try {
+      if (r.err) throw r.err;
+      const qs = r.out.questions || [];
+      if (!qs.length) throw new Error('ملقاش أسئلة في الصورة دي.');
+      used.add(r.out._model);
+      const sid = 's' + Date.now() + '_' + n;
+      deck.srcs[sid] = r.src.toDataURL('image/jpeg', .92); srcCache[sid] = r.src;
+      const cards = [];
+      for (const q of qs){ cards.push(await mkCard(q, sid, r.src)); await sleep(0); }
+      deckSync();
+      for (const c of cards){
+        if (isBlank(deck.cards[deck.cur])) deck.cards[deck.cur] = c;
+        else { deck.cards.splice(deck.cur + 1, 0, c); deck.cur++; }
+        if (first < 0) first = deck.cur;
+        made++;
+      }
+      loadCur();   /* مرة واحدة لكل صورة (مش لكل سؤال) */
+    } catch(e){
+      failed.push(files[n]);
+      why.push((total > 1 ? 'صورة ' + (n + 1) + ': ' : '') + ((e && e.message) || e));
+    }
+    paint();
+  }
+  if (first >= 0) goCard(first);
+  aiBusy = false; aiFailed = failed; $('aiDrop').classList.remove('busy');
+  let msg = '', pick = (gget().model || '').replace(/^models\//, '');
+  if (made) msg += '✔ تمت قراءة ' + made + ' سؤال' + (used.size ? ' (الموديل: ' + [...used].map(esc).join('، ') + ')' : '') + '. راجع كل سؤال وعدّل لو لازم، وبعدين نزّل الكل من «سلسلة الأسئلة». (المفتاح والصور بتتبعت لـ Google Gemini.)';
+  if (made && pick && used.size && !used.has(pick)) msg += '<br>ℹ الموديل المختار «' + esc(pick) + '» كان مشغول فاتبدّل تلقائي.';
+  if (failed.length){
+    msg += (msg ? '<br>' : '') + '❌ ' + (fatal ? esc(fatal.message) : 'فشلت ' + failed.length + ' صورة:<br>' + why.map(esc).join('<br>'));
+    if (!fatal) msg += '<br><button class="chip small" type="button" onclick="aiRetry()">إعادة محاولة الصور اللي فشلت</button>';
+  }
+  aiSay(msg, !made);
+  $('aiDrop').focus();
+}
+
+/* ---------- ZIP + PDF ---------- */
+const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = ~0; for (let i = 0; i < u.length; i++) c = crcT[(c ^ u[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+function zipBlob(files){
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files){
+    const n = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(12, 0x21, true);
+    h.setUint32(14, crc, true); h.setUint32(18, sz, true); h.setUint32(22, sz, true); h.setUint16(26, n.length, true);
+    parts.push(h.buffer, n, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(14, 0x21, true);
+    c.setUint32(16, crc, true); c.setUint32(20, sz, true); c.setUint32(24, sz, true); c.setUint16(28, n.length, true); c.setUint32(42, off, true);
+    cen.push(c.buffer, n); off += 30 + n.length + sz;
+  }
+  let cs = 0; for (const b of cen) cs += b.byteLength;
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e.buffer], { type:'application/zip' });
+}
+async function deflate(u8){
+  const cs = new CompressionStream('deflate'), w = cs.writable.getWriter();
+  w.write(u8); w.close();
+  return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+}
+function pdfBlob(pages){
+  const enc = new TextEncoder(), parts = [], off = []; let pos = 0;
+  const put = x => { const u = typeof x === 'string' ? enc.encode(x) : x; parts.push(u); pos += u.length; };
+  const obj = (n, fn) => { off[n] = pos; put(n + ' 0 obj\n'); fn(); put('endobj\n'); };
+  const N = pages.length;
+  put('%PDF-1.4\n');
+  obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>\n'));
+  obj(2, () => put('<< /Type /Pages /Kids [' + pages.map((_, i) => (3 + 3 * i) + ' 0 R').join(' ') + '] /Count ' + N + ' >>\n'));
+  pages.forEach((p, i) => {
+    const pg = 3 + 3 * i, cs = 'q ' + p.pw + ' 0 0 ' + p.ph + ' 0 0 cm /Im0 Do Q';
+    obj(pg, () => put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + p.pw + ' ' + p.ph + '] /Resources << /XObject << /Im0 ' + (pg + 2) + ' 0 R >> >> /Contents ' + (pg + 1) + ' 0 R >>\n'));
+    obj(pg + 1, () => put('<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream\n'));
+    obj(pg + 2, () => {
+      put('<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /' + p.filt + ' /Length ' + p.data.length + ' >>\nstream\n');
+      put(p.data); put('\nendstream\n');
+    });
+  });
+  const total = 3 + 3 * N, xr = pos;
+  put('xref\n0 ' + total + '\n0000000000 65535 f \n');
+  for (let n = 1; n < total; n++) put(String(off[n]).padStart(10, '0') + ' 00000 n \n');
+  put('trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xr + '\n%%EOF');
+  return new Blob(parts, { type:'application/pdf' });
+}
+async function cardCanvas(i, scale){
+  const d = eff(i), { W, H } = cardDims(d);
+  return blobToCanvas(await svgBlobFor(d), scale, W, H);
+}
+async function exportDeck(kind){
+  deckSync();
+  const N = deck.cards.length, sc = +$('expScale').value, { W, H } = cardDims(S), pad = String(N).length;
+  const btns = [$('dkZip'), $('dkPdf')]; btns.forEach(b => b.disabled = true);
+  try {
+    const out = [];
+    for (let i = 0; i < N; i++){
+      dkSay('جاري التجهيز… ' + (i + 1) + ' / ' + N);
+      const c = await cardCanvas(i, sc);
+      if (kind === 'zip'){
+        const b = await new Promise(r => c.toBlob(r, 'image/png'));
+        out.push({ name: String(i + 1).padStart(pad, '0') + '.png', data: new Uint8Array(await b.arrayBuffer()) });
+      } else {
+        const w = c.width, h = c.height, p = { w, h, pw: +(W * .75).toFixed(2), ph: +(H * .75).toFixed(2) };
+        if (typeof CompressionStream === 'function'){
+          const px = c.getContext('2d').getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3);
+          for (let a = 0, q = 0; a < px.length; a += 4){ rgb[q++] = px[a]; rgb[q++] = px[a + 1]; rgb[q++] = px[a + 2]; }
+          p.data = await deflate(rgb); p.filt = 'FlateDecode';
+        } else {
+          const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .95));
+          p.data = new Uint8Array(await b.arrayBuffer()); p.filt = 'DCTDecode';
+        }
+        out.push(p);
+      }
+      await sleep(20);
+    }
+    saveBlob(kind === 'zip' ? zipBlob(out) : pdfBlob(out), kind === 'zip' ? 'questions.zip' : 'questions.pdf');
+    dkSay('✔ تم تحميل ' + N + (kind === 'zip' ? ' صورة مرقّمة في questions.zip' : ' صفحة في questions.pdf'));
+  } catch(e){ dkSay('❌ فشل التصدير: ' + e.message); }
+  btns.forEach(b => b.disabled = false);
+}
+
+/* ---------- كود الشغل: نسخ وتحميل ---------- */
+const CODE_TAG = 'QC1:';
+async function inflate(u8){
+  const ds = new DecompressionStream('deflate'), w = ds.writable.getWriter();
+  w.write(u8); w.close();
+  return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+}
+async function deckCode(withSrc){
+  deckSync();
+  const o = { v:1, cards:deck.cards, cur:deck.cur, autoNum:deck.autoNum, srcs: withSrc ? deck.srcs : {} };
+  return CODE_TAG + b64FromBuf(await deflate(new TextEncoder().encode(JSON.stringify(o))));
+}
+async function deckFromCode(code){
+  code = String(code).replace(/\s+/g, '');
+  if (!code.startsWith(CODE_TAG)) throw new Error('الكود مش صحيح — لازم يبدأ بـ ' + CODE_TAG);
+  const bin = atob(code.slice(CODE_TAG.length)), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const o = JSON.parse(new TextDecoder().decode(await inflate(u8)));
+  if (!o || !Array.isArray(o.cards) || !o.cards.length) throw new Error('الكود فاضي.');
+  return o;
+}
+async function saveCodeFile(){
+  try {
+    dkSay('⏳ بيجهّز الملف…');
+    const code = await deckCode($('codeSrc').checked);
+    saveBlob(new Blob([code], { type:'text/plain;charset=utf-8' }), 'questions-' + deck.cards.length + 'q.qc.txt');
+    dkSay('✔ اتنزّل ملف فيه ' + deck.cards.length + ' سؤال (' + (code.length / 1048576).toFixed(1) + ' MB) — ابعته كملف (Document) مش كنص، والشخص اللي بعدك يدوس «حمّل من ملف».');
+  } catch(e){ dkSay('❌ فشل تجهيز الملف: ' + e.message); }
+}
+async function copyCode(){
+  try {
+    dkSay('⏳ بيجهّز الكود…');
+    const code = await deckCode($('codeSrc').checked), mb = (code.length / 1048576).toFixed(1);
+    try { await navigator.clipboard.writeText(code); dkSay('✔ اتنسخ كود ' + deck.cards.length + ' سؤال (' + mb + ' MB) — ابعته للشخص اللي بعدك.'); }
+    catch(e){ $('dkCode').value = code; $('dkCode').select(); dkSay('المتصفح منع النسخ التلقائي — الكود في الخانة تحت، انسخه (Ctrl+C). الحجم ' + mb + ' MB.'); }
+  } catch(e){ dkSay('❌ فشل تجهيز الكود: ' + e.message); }
+}
+async function loadCode(txt){
+  const t = (typeof txt === 'string' ? txt : $('dkCode').value).trim();
+  if (!t) return dkSay('الصق الكود في الخانة الأول.');
+  let o;
+  try { o = await deckFromCode(t); }
+  catch(e){ return dkSay('❌ ' + (/^الكود/.test(e.message) ? e.message : 'الكود ناقص أو اتقطع — اطلب منه ينسخه تاني كامل.')); }
+  deckSync();
+  if (!deck.cards.every(isBlank) && !confirm('اللي عندك دلوقتي هيتمسح ويتحمّل شغل الشخص اللي قبلك. نكمّل؟')) return;
+  deck = { autoNum:true, ...o, srcs:o.srcs || {}, cards:o.cards.map(c => ({ ...QDEF, ...c })) };
+  for (const k in srcCache) delete srcCache[k];
+  $('autoNum').checked = deck.autoNum;
+  deck.cur = deck.cards.length - 1;
+  loadCur(); idbPut(deck);
+  $('dkCode').value = '';
+  dkSay('✔ اتحمّل ' + deck.cards.length + ' سؤال — إنت دلوقتي على آخر سؤال، كمّل من بعده.');
+}
+
+/* ---------- التهيئة ---------- */
+async function deckBoot(){
+  const d = await idbGet();
+  if (d && Array.isArray(d.cards) && d.cards.length){
+    deck = { srcs:{}, autoNum:true, ...d, cards: d.cards.map(c => ({ ...QDEF, ...c })) };
+    deck.cur = clamp(deck.cur | 0, 0, deck.cards.length - 1);
+  } else deck.cards = [pickQ(S)];
+  $('autoNum').checked = deck.autoNum;
+
+  const g = gget();
+  $('gKey').value = g.key || ''; $('gModel').value = g.model || 'gemini-3.7-flash'; $('gCtx').value = g.ctx || '';
+  $('gFix').checked = g.fix !== false; $('gEnh').checked = g.enh !== false;
+  ['gKey', 'gModel', 'gCtx'].forEach(id => $(id).addEventListener('input', () => gset({ key:$('gKey').value.trim(), model:$('gModel').value.trim(), ctx:$('gCtx').value })));
+  ['gFix', 'gEnh'].forEach(id => $(id).addEventListener('change', () => gset({ fix:$('gFix').checked, enh:$('gEnh').checked })));
+  $('gForget').onclick = () => { $('gKey').value = ''; gset({ key:'' }); aiSay('اتمسح المفتاح من المتصفح.'); };
+  $('gList').onclick = async () => {
+    const key = $('gKey').value.trim();
+    if (!key) return aiSay('اكتب المفتاح الأول.', true);
+    aiSay('⏳ بيتحقق من المفتاح…');
+    try {
+      const ms = await gemRefreshModels(key, false);
+      Object.keys(badUntil).forEach(k => delete badUntil[k]);
+      aiSay('✔ المفتاح شغّال — ' + ms.length + ' موديل متاح. لو الموديل المختار اتعب، البرنامج بيبدّل لوحده على الباقي.');
+    } catch(e){ aiSay('❌ ' + esc(e.message), true); }
+  };
+  if (g.models && g.models.length) $('gModels').innerHTML = g.models.map(m => '<option value="' + m + '">').join('');
+  $('gKey').addEventListener('input', () => { gset({ models: [] }); Object.keys(badUntil).forEach(k => delete badUntil[k]); });
+  $('gModel').addEventListener('input', () => { Object.keys(badUntil).forEach(k => delete badUntil[k]); });
+
+  const dz = $('aiDrop');
+  dz.addEventListener('click', () => dz.focus());
+  $('aiPick').onclick = e => { e.stopPropagation(); $('aiFile').click(); };
+  $('aiFile').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; aiRun(fs); };
+  dz.addEventListener('drop', e => { e.preventDefault(); aiRun([...e.dataTransfer.files]); });
+  document.addEventListener('paste', e => {
+    if (document.activeElement !== dz) return;
+    const fs = [...((e.clipboardData || {}).items || [])].filter(it => it.type.startsWith('image/')).map(it => it.getAsFile());
+    if (fs.length){ e.preventDefault(); e.stopImmediatePropagation(); aiRun(fs); }
+  }, true);
+  $('pad').addEventListener('input', onPad);
+
+  $('dkNew').onclick = () => addCard({});
+  $('dkDup').onclick = () => addCard({ ...pickQ(S), notes:[...(S.notes || [])] });
+  $('dkDel').onclick = delCard;
+  $('dkCopy').onclick = copyCode; $('dkLoad').onclick = loadCode; $('dkSave').onclick = saveCodeFile;
+  $('dkFile').onclick = () => $('dkFileIn').click();
+  $('dkFileIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let t; try { t = await f.text(); } catch(err){ return dkSay('❌ تعذّر قراءة الملف.'); } loadCode(t); };
+  $('dkUp').onclick = () => moveCard(-1);
+  $('dkDn').onclick = () => moveCard(1);
+  $('autoNum').onchange = e => { deck.autoNum = e.target.checked; render(); drawStrip(); };
+  $('dkZip').onclick = () => exportDeck('zip');
+  $('dkPdf').onclick = () => exportDeck('pdf');
+  const redraw = () => setTimeout(drawStrip, 450);
+  ['font', 'preset', 'cw', 'ch'].forEach(id => $(id).addEventListener('change', redraw));
+  $('sizeReset').addEventListener('click', redraw);
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', redraw);
+  loadCur();
+}
+
 /* ---------- API ---------- */
 window.QuestionCard = {
-  version: '2.1',
+  version: '3.0',
   get data(){ return { ...S }; },
   render(d){
     if (d && 'img' in d && d.img !== S.img) d = { imgNW:0, imgNH:0, imgScale:1, imgX:0, imgY:0, ...d };
